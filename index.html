@@ -4070,7 +4070,7 @@ renderer.xr.setReferenceSpaceType('local');
 renderer.xr.setFramebufferScaleFactor(0.85);
 // render-to-texture (espejo, foto del celular, prewarm) sin la cámara XR
 { const _r = renderer.render.bind(renderer);
-  renderer.render = (s, c) => { if (renderer.xr.isPresenting && renderer.getRenderTarget()) { renderer.xr.enabled = false; try { _r(s, c); } finally { renderer.xr.enabled = true; } } else _r(s, c); }; }
+  renderer.render = (s, c) => { const rt = renderer.getRenderTarget(); if (renderer.xr.isPresenting && rt && rt !== VR.xrTarget) { renderer.xr.enabled = false; try { _r(s, c); } finally { renderer.xr.enabled = true; } } else _r(s, c); }; }
 
 // --- HUD pegado a la cabeza ---
 function vrCanvas(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, g: c.getContext('2d'), t }; }
@@ -4403,6 +4403,7 @@ window.__vr = { VR, SIM, vrSelect, get btns(){ return VR.btns.map(m => ({ t: m.u
 if (!window.__TEST) renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const xr = renderer.xr.isPresenting, sim = !xr && VR.sim;
+  if (xr) VR.xrTarget = renderer.getRenderTarget();
   if (xr) { try { vrPreUpdate(); } catch (e) { safeErr('vrpre', e); } }
   if (sim) { try { simPre(); } catch (e) { safeErr('simpre', e); } }
   try { update(dt); } catch (e) { safeErr('update', e); }
