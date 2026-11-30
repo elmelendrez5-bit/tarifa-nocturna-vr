@@ -4259,7 +4259,7 @@ async function enterVR(){
     await renderer.xr.setSession(ses);
   } catch (e) { window.__wantXR = false; const b = $('#vrBtn'); if (b) b.textContent = '⚠️ VR falló: ' + (e.name || '') + ' ' + (e.message || e); }
 }
-{ const b = document.createElement('button'); b.id = 'vrBtn'; b.className = 'btn-main'; b.textContent = '🥽 Entrar en VR'; b.style.marginTop = '10px'; b.onclick = enterVR; startBtn.insertAdjacentElement('afterend', b);
+{ const b = document.createElement('button'); b.id = 'vrBtn'; b.className = 'btn-main'; b.textContent = '🥽 Entrar en VR · v3'; b.style.marginTop = '10px'; b.onclick = enterVR; startBtn.insertAdjacentElement('afterend', b);
   if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!ok) b.textContent = '🥽 VR (abre esto en el visor)'; }).catch(() => {}); else b.textContent = '🥽 VR (abre esto en el visor)'; }
 
 /* ================= CELULAR 3D + BLOOM FALSO (VR) ================= */
