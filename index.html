@@ -1805,6 +1805,8 @@ function pickFate(){
   const m = /final=(\w+)/.exec(location.hash);
   if (m && m[1] === 'alone') { F.noEscape = true; return 'train'; }
   if (m) { if (FATES[m[1]]) return m[1]; for (const k in FATES) if (FATES[k].includes(m[1])) return k; }
+  // Sin azar: arrancas en el camino del tren. Lo que hagas (puerta izquierda, respaldo, contestar la llamada, la foto de Lupita) cambia el final.
+  F.open = true; return 'train';
   let found = [], last = '', storeOk = false; try { found = JSON.parse(localStorage.getItem('tarifa-finales') || '[]'); last = localStorage.getItem('tarifa-ultimo') || ''; storeOk = true; } catch (e) {}
   // the very first ride always ends with «Te lo dije»: the door won't let you out
   if (storeOk && !found.length && !last) { try { localStorage.setItem('tarifa-ultimo', 'train'); } catch (e) {} F.noEscape = true; return 'train'; }
@@ -2082,7 +2084,7 @@ async function story(){
   await wait(3); await dejaVu();
   await roadFigure();
   await wait(4);
-  if (F.fate === 'call') { if (await phoneCall(true)) return; } else await phoneMissed();
+  if (F.fate === 'call') { if (await phoneCall(true)) return; } else if (F.open) { if (await phoneCall(false)) return; } else await phoneMissed();
   if (F.fate === 'trailer' && !F.routeB) { await wait(4); leftDoorEvent(true); await wait(7); }
   await wait(5);
   await say('TAXISTA', '¿Cuánto pesa usted? ¿Unos setenta kilos?');
@@ -2146,8 +2148,8 @@ async function story(){
   await wait(4);
   await say('TAXISTA', F.work === 0 ? 'Tiene buenas manos, joven. Manos de trabajador.' : 'Tiene buen color, joven. Se ve sano.');
   await say('TAXISTA', 'A mí también me subieron a un taxi una vez. Hace mucho.');
-  if (F.fate === 'lupita' && !F.visor) { F.visor = true; if (A.ctx) SFX.clack(-0.2); note('Foto en la visera', 'Con un brinco de la brecha se cayó algo de la visera, a tus pies. Una foto de una niña. Atrás, con pluma azul: “Lupita, mayo 1994”.', 8); await wait(4); }
-  const c = await choose(F.visor && F.fate === 'lupita' ? ['Pare el carro. Me bajo aquí.', '¿A dónde vamos?', 'Lupita lo está esperando, ¿verdad?'] : ['Pare el carro. Me bajo aquí.', '¿A dónde vamos?']);
+  if ((F.fate === 'lupita' || F.open) && !F.visor) { F.visor = true; if (A.ctx) SFX.clack(-0.2); note('Foto en la visera', 'Con un brinco de la brecha se cayó algo de la visera, a tus pies. Una foto de una niña. Atrás, con pluma azul: “Lupita, mayo 1994”.', 8); await wait(4); }
+  const c = await choose(F.visor && (F.fate === 'lupita' || F.open) ? ['Pare el carro. Me bajo aquí.', '¿A dónde vamos?', 'Lupita lo está esperando, ¿verdad?'] : ['Pare el carro. Me bajo aquí.', '¿A dónde vamos?']);
   if (c === 2) return endingLupita();
   if (c === 0) await say('TAXISTA', '¿Aquí? ¿En medio de la nada? No, joven. Yo lo llevo hasta el final.');
   else await say('TAXISTA', 'Ya casi llegamos. Ya mero.');
@@ -2527,7 +2529,8 @@ function interact(id){
     case 'driver': note('El taxista', 'Tiene la nuca empapada de sudor. Huele a tierra mojada y a algo dulce, como flores viejas.'); break;
     case 'doorL':
       if (F.chat) break;
-      if (F.routeB || F.late || S.s > ROUTE.L1 || escapeResolve || S.wreck || (F.fate && F.fate !== 'trailer')) { if (A.ctx) SFX.rattle(); note('Puerta izquierda', F.routeB ? 'Ya no abre. Desde que la tocaste, el vidrio de ese lado está frío como hielo.' : (F.fate !== 'trailer' && !F.late && S.s <= ROUTE.L1) ? 'No abre. Tiene puesto el seguro para niños.' : 'No abre.', 4); break; }
+      if (F.routeB || F.late || S.s > ROUTE.L1 || escapeResolve || S.wreck || (F.fate && F.fate !== 'trailer' && !F.open)) { if (A.ctx) SFX.rattle(); note('Puerta izquierda', F.routeB ? 'Ya no abre. Desde que la tocaste, el vidrio de ese lado está frío como hielo.' : (F.fate !== 'trailer' && !F.late && S.s <= ROUTE.L1) ? 'No abre. Tiene puesto el seguro para niños.' : 'No abre.', 4); break; }
+      if (F.open) { F.open = false; F.fate = 'trailer'; }
       leftDoorEvent(); break;
     case 'lock':
     case 'door':
@@ -3249,7 +3252,7 @@ function updateFlames(dt){
 /* ================= ENDING: TURNO DE NOCHE (the trunk) ================= */
 async function trunkKnocks(){ F.scene = true; try { await trunkKnocksInner(); } finally { F.scene = false; } }
 async function trunkKnocksInner(){
-  const live = F.fate === 'trunk' || !F.fate;
+  const live = F.fate === 'trunk' || !F.fate || F.open;
   F.knockWin = S.T + (live ? 11 : -1);
   const kn = when => { if (!A.ctx) return; const p = pan3({ local: TRUNK, life: 3 }); for (let i = 0; i < 3; i++) { tone({ f: 85, dur: 0.12, gain: 0.9, when: when + i*0.42, dest: p }); burst({ type: 'lowpass', f: 380, q: 0.7, dur: 0.1, gain: 0.8, when: when + i*0.42, dest: p }); } };
   kn(0); S.shake = Math.max(S.shake || 0, 0.15);
@@ -3260,6 +3263,7 @@ async function trunkKnocksInner(){
   if (!F.trunkReady) await say('TAXISTA', 'Es la llanta de refacción. Se va golpeando con los baches.');
 }
 function trunkAnswer(){
+  if (F.open) { F.open = false; F.fate = 'trunk'; try { buildTrunkStuff(); warm(); } catch (e) {} }
   F.trunkReady = true;
   if (A.ctx) { for (let i = 0; i < 3; i++) burst({ type: 'lowpass', f: 600, q: 0.7, dur: 0.08, gain: 0.4, when: i*0.35 }); for (let i = 0; i < 3; i++) { tone({ f: 85, dur: 0.12, gain: 0.55, when: 1.6 + i*0.42 }); burst({ type: 'lowpass', f: 380, q: 0.7, dur: 0.1, gain: 0.5, when: 1.6 + i*0.42 }); } setTimeout(() => A.ctx && SFX.whisper(), 3200); }
   note('Respaldo del asiento', 'Contestaron. Tres golpes. Y luego, muy bajito: «sácame». La parte de en medio del respaldo tiene un jalón escondido.', 9);
@@ -3373,6 +3377,7 @@ async function phoneCall(fated = false, quiet = false){
 }
 let callTimer = 0;
 async function endingCall(){
+  if (F.open) { F.open = false; F.fate = 'call'; }
   const st = $('#pcSt'); const t0 = S.T; callTimer = setInterval(() => { const s2 = Math.floor(S.T - t0); st.textContent = `En llamada · 0${Math.floor(s2/60)}:${String(s2 % 60).padStart(2, '0')}`; }, 250);
   $('#pcYes').hidden = true; $('#pcNo').onclick = e => e.stopPropagation();
   PK.armed = false; COMP.state = 'off'; noTraffic();
@@ -3484,6 +3489,7 @@ function lupUpdate(dt){
   if (LUP.fade !== undefined) { LUP.fade = Math.max(0, LUP.fade - dt*0.35); LUP.girl.traverse(o => { if (o.material) o.material.opacity = LUP.fade; }); if (RIG.mesh) { RIG.mats.normal.transparent = true; RIG.mats.normal.opacity = LUP.fade; } if (LUP.fade <= 0) { LUP.girl.visible = false; drvRoot.visible = false; } }
 }
 async function endingLupita(){
+  if (F.open) { F.open = false; F.fate = 'lupita'; }
   F.lupita = true; PK.armed = false; DASH.glitch = 0; noTraffic();
   S.fearT = 0.5; S.vT = 0; S.stopAt = S.s + 30; buildAltar(S.s + 25.5); warm();
   if (A.ctx) { A.drone.gain.setTargetAtTime(0, A.ctx.currentTime, 1); }
@@ -4083,6 +4089,10 @@ const uiAnchor = new THREE.Group(); uiAnchor.add(bigMesh); VR.anchorYaw = null; 
 const fadeSph = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
 fadeSph.renderOrder = 9999; fadeSph.layers.enableAll(); fadeSph.frustumCulled = false; vrHud.add(fadeSph);
 const btnGroup = new THREE.Group(); uiAnchor.add(btnGroup);
+// viñeta pegada a la cabeza (en pantalla la hace el filtro final; en VR la hacemos con una malla)
+const vrVig = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createRadialGradient(128, 128, 30, 128, 128, 128); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.15)'); gr.addColorStop(0.8, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0.95)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); m.position.z = -0.6; m.renderOrder = 9998; m.layers.enableAll(); m.frustumCulled = false; return m; })();
+vrHud.add(vrVig);
 function vrWrap(g, t, x, y, mw, lh, maxL = 4){ const words = String(t).split(/\s+/); const lines = []; let l = ''; for (const w of words) { const n = l ? l + ' ' + w : w; if (g.measureText(n).width > mw && l) { lines.push(l); l = w; } else l = n; } if (l) lines.push(l); lines.slice(-maxL).forEach((s, i) => g.fillText(s, x, y + i*lh)); return Math.min(lines.length, maxL); }
 const vrVis = el => !!el && el.offsetParent !== null && !el.hidden && !el.disabled;
 function drawSub(){
@@ -4196,6 +4206,7 @@ function vrInput(){
   let jx = 0, jy = 0, back = false;
   if (ses) for (const src of ses.inputSources) { const gp = src.gamepad; if (!gp) continue; const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0]; if (Math.hypot(ax[0], ax[1]) > Math.hypot(jx, jy)) { jx = ax[0]; jy = ax[1]; } if (gp.buttons[1] && gp.buttons[1].pressed) back = true;
     // botón A/X = hablar con el taxista
+    const rc = !!((gp.buttons[5] && gp.buttons[5].pressed) || (gp.buttons[3] && gp.buttons[3].pressed)); VR.prevRcH = VR.prevRcH || {}; if (rc && !VR.prevRcH[src.handedness]) VR.recenter = true; VR.prevRcH[src.handedness] = rc;
     const ab = !!(gp.buttons[4] && gp.buttons[4].pressed), k = src.handedness; if (ab && !VR.prevBtn[k] && S.phase === 'play' && !CH.on) { try { talk(); } catch (e) {} } VR.prevBtn[k] = ab; }
   if (CH.on && ses) { const dz = v => Math.abs(v) < 0.15 ? 0 : v; CH.jx = dz(jx); CH.jy = dz(jy); CH.backBtn = back; }
   // hover
@@ -4218,7 +4229,11 @@ function vrPostUpdate(){
   // posición que el juego quería para la cámara -> rig; la cabeza real va encima
   if (camera.parent !== VR.rig) { const p = camera.parent || scene; p.add(VR.rig); VR.rig.position.set(0, 0, 0); VR.rig.rotation.set(0, 0, 0); VR.rig.add(camera); }
   if (!VR.head || !camera.position.equals(VR.head)) VR.last.copy(camera.position);
-  if (VR.rig.parent === pitchObj) VR.rig.position.set(0, 0, 0);
+  if (VR.on && VR.head) {
+    if (VR.calibT > 0) { VR.calibT -= 1/60; if (VR.calibT <= 0 && VR.head.lengthSq() > 0) VR.calib = VR.head.clone(); }
+    if (VR.recenter) { VR.recenter = false; VR.calib = VR.head.clone(); if (A.ctx) try { SFX.tap(); } catch (e) {} }
+  }
+  if (VR.rig.parent === pitchObj) { if (VR.calib) VR.rig.position.set(-VR.calib.x, -VR.calib.y, -VR.calib.z); else VR.rig.position.set(0, 0, 0); }
   else { if (VR.rigParent !== VR.rig.parent || VR.rig.position.distanceTo(VR.last) > 1.5) VR.rig.position.copy(VR.last); else VR.rig.position.lerp(VR.last, 0.35); }
   VR.rigParent = VR.rig.parent;
   if (VR.rig.parent === pitchObj) { yawObj.rotation.y = 0; pitchObj.rotation.x = 0; }
@@ -4234,15 +4249,17 @@ function vrPostUpdate(){
   VR.rig.rotation.set(0, 0, 0);
   const fv = Math.max(finalPass.uniforms.uFade.value || 0, S.phase === 'title' ? 0 : 0);
   fadeSph.material.opacity = fv; fadeSph.visible = fv > 0.01;
+  { const fr = clamp(S.fear || 0, 0, 1); const k = 1 - fr*0.35; vrVig.scale.set(k, k, 1); vrVig.material.opacity = 0.85 + fr*0.15; vrVig.visible = VR.on; }
   fadeSph.material.color.setRGB(Math.min(1, finalPass.uniforms.uRed?.value || 0)*0.35, 0, 0);
   vrCtrlFollow(); syncButtons(); drawSub(); drawBig(); vrLayout(); vrInput();
 }
 renderer.xr.addEventListener('sessionstart', () => {
-  VR.on = true; try { renderer.xr.setFoveation(1); } catch (e) {} camera.add(vrHud); vrHud.visible = true; VR.btnKey = ''; VR.sig = VR.sigBig = '';
+  VR.on = true; try { renderer.xr.setFoveation(1); } catch (e) {} camera.add(vrHud);
+  VR.exp0 = renderer.toneMappingExposure; renderer.toneMappingExposure = 0.72; VR.calibT = 0.6; VR.calib = null; vrHud.visible = true; VR.btnKey = ''; VR.sig = VR.sigBig = '';
   if (S.phase === 'title' && !startBtn.disabled) startBtn.click();
 });
 renderer.xr.addEventListener('sessionend', () => {
-  VR.on = false; vrHud.visible = false; camera.remove(vrHud);
+  VR.on = false; vrHud.visible = false; camera.remove(vrHud); if (VR.exp0) renderer.toneMappingExposure = VR.exp0;
   if (camera.parent === VR.rig) { const p = VR.rig.parent; p.add(camera); p.remove(VR.rig); }
   camera.position.copy(VR.last); onResize();
 });
@@ -4259,7 +4276,7 @@ async function enterVR(){
     await renderer.xr.setSession(ses);
   } catch (e) { window.__wantXR = false; const b = $('#vrBtn'); if (b) b.textContent = '⚠️ VR falló: ' + (e.name || '') + ' ' + (e.message || e); }
 }
-{ const b = document.createElement('button'); b.id = 'vrBtn'; b.className = 'btn-main'; b.textContent = '🥽 Entrar en VR · v3'; b.style.marginTop = '10px'; b.onclick = enterVR; startBtn.insertAdjacentElement('afterend', b);
+{ const b = document.createElement('button'); b.id = 'vrBtn'; b.className = 'btn-main'; b.textContent = '🥽 Entrar en VR · v4'; b.style.marginTop = '10px'; b.onclick = enterVR; startBtn.insertAdjacentElement('afterend', b);
   if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!ok) b.textContent = '🥽 VR (abre esto en el visor)'; }).catch(() => {}); else b.textContent = '🥽 VR (abre esto en el visor)'; }
 
 /* ================= CELULAR 3D + BLOOM FALSO (VR) ================= */
