@@ -3717,7 +3717,7 @@ startBtn.onclick = async () => {
   initAudio(); if (A.ctx.state === 'suspended') A.ctx.resume();
   MUS.on = true;
   $('#title').hidden = true; S.phase = 'intro'; S.fadeT = 1;
-  try { await document.documentElement.requestFullscreen?.(); } catch (e) {}
+  try { if (!renderer.xr.isPresenting && !window.__wantXR) await document.documentElement.requestFullscreen?.(); } catch (e) {}
   try { await navigator.wakeLock?.request('screen'); } catch (e) {}
   setTimeout(prewarm, 400);
   await cards([['Chihuahua. 2:47 de la madrugada.', ''], ['Perdiste el último camión a Villa Ahumada.', ''], ['En la central sólo quedaba un taxi.', 'Taxi 147']]);
@@ -3745,7 +3745,7 @@ skipBtn.onclick = async () => {
   initAudio(); if (A.ctx.state === 'suspended') A.ctx.resume();
   MUS.on = true;
   $('#title').hidden = true; S.phase = 'intro'; S.fadeT = 1;
-  try { await document.documentElement.requestFullscreen?.(); } catch (e) {}
+  try { if (!renderer.xr.isPresenting && !window.__wantXR) await document.documentElement.requestFullscreen?.(); } catch (e) {}
   try { await navigator.wakeLock?.request('screen'); } catch (e) {}
   setTimeout(prewarm, 400);
   await cards([['3:21 de la madrugada.', 'Terracería · a doscientos metros de la vía']]);
@@ -4252,10 +4252,12 @@ async function enterVR(){
   try {
     if (!navigator.xr) throw new Error('Este navegador no tiene WebXR');
     const ok = await navigator.xr.isSessionSupported('immersive-vr'); if (!ok) throw new Error('No hay visor VR conectado');
+    window.__wantXR = true; if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) {} }
     const ses = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+    ses.addEventListener('end', () => { window.__wantXR = false; const b = $('#vrBtn'); if (b) b.textContent = '🥽 Entrar en VR (se cerró la sesión, toca otra vez)'; });
     try { initAudio(); if (A.ctx.state === 'suspended') A.ctx.resume(); MUS.on = true; } catch (e) {}
     await renderer.xr.setSession(ses);
-  } catch (e) { const b = $('#vrBtn'); if (b) b.textContent = 'VR: ' + (e.message || e); }
+  } catch (e) { window.__wantXR = false; const b = $('#vrBtn'); if (b) b.textContent = '⚠️ VR falló: ' + (e.name || '') + ' ' + (e.message || e); }
 }
 { const b = document.createElement('button'); b.id = 'vrBtn'; b.className = 'btn-main'; b.textContent = '🥽 Entrar en VR'; b.style.marginTop = '10px'; b.onclick = enterVR; startBtn.insertAdjacentElement('afterend', b);
   if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!ok) b.textContent = '🥽 VR (abre esto en el visor)'; }).catch(() => {}); else b.textContent = '🥽 VR (abre esto en el visor)'; }
